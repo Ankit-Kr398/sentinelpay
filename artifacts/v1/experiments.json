@@ -1,0 +1,277 @@
+{
+  "A_velocity_check": {
+    "payload_only": {
+      "pr_auc": {
+        "mean": 0.2503,
+        "std": 0.0013
+      },
+      "recall_at_1pct_fpr": {
+        "mean": 0.1783,
+        "std": 0.0029
+      },
+      "recall_at_0.5pct_fpr": {
+        "mean": 0.1168,
+        "std": 0.0031
+      }
+    },
+    "with_velocity": {
+      "pr_auc": {
+        "mean": 0.2621,
+        "std": 0.0009
+      },
+      "recall_at_1pct_fpr": {
+        "mean": 0.1896,
+        "std": 0.0016
+      },
+      "recall_at_0.5pct_fpr": {
+        "mean": 0.1266,
+        "std": 0.0018
+      }
+    }
+  },
+  "B_imbalance": {
+    "neg_to_pos_ratio": 27.5,
+    "unweighted": {
+      "pr_auc": {
+        "mean": 0.2621,
+        "std": 0.0009
+      },
+      "recall_at_1pct_fpr": {
+        "mean": 0.1896,
+        "std": 0.0016
+      },
+      "recall_at_0.5pct_fpr": {
+        "mean": 0.1266,
+        "std": 0.0018
+      }
+    },
+    "sqrt_ratio": {
+      "pr_auc": {
+        "mean": 0.1887,
+        "std": 0.0039
+      },
+      "recall_at_1pct_fpr": {
+        "mean": 0.1329,
+        "std": 0.0089
+      },
+      "recall_at_0.5pct_fpr": {
+        "mean": 0.077,
+        "std": 0.0036
+      }
+    },
+    "full_ratio": {
+      "pr_auc": {
+        "mean": 0.1342,
+        "std": 0.006
+      },
+      "recall_at_1pct_fpr": {
+        "mean": 0.0329,
+        "std": 0.0073
+      },
+      "recall_at_0.5pct_fpr": {
+        "mean": 0.0293,
+        "std": 0.0023
+      }
+    },
+    "winner": "unweighted"
+  },
+  "C_tuning": {
+    "best_val_pr_auc": 0.2727,
+    "best_params": {},
+    "all_trials": [
+      {
+        "params": {},
+        "val_pr_auc": 0.2727
+      },
+      {
+        "params": {
+          "num_leaves": 31,
+          "min_child_samples": 200,
+          "colsample_bytree": 0.8,
+          "reg_lambda": 1.0
+        },
+        "val_pr_auc": 0.2605
+      },
+      {
+        "params": {
+          "num_leaves": 63,
+          "min_child_samples": 200,
+          "colsample_bytree": 0.6,
+          "reg_lambda": 10.0
+        },
+        "val_pr_auc": 0.2595
+      },
+      {
+        "params": {
+          "num_leaves": 31,
+          "min_child_samples": 50,
+          "colsample_bytree": 0.8,
+          "reg_lambda": 10.0
+        },
+        "val_pr_auc": 0.2588
+      },
+      {
+        "params": {
+          "num_leaves": 127,
+          "min_child_samples": 200,
+          "colsample_bytree": 1.0,
+          "reg_lambda": 10.0
+        },
+        "val_pr_auc": 0.2605
+      },
+      {
+        "params": {
+          "num_leaves": 63,
+          "min_child_samples": 50,
+          "colsample_bytree": 1.0,
+          "reg_lambda": 1.0
+        },
+        "val_pr_auc": 0.2665
+      }
+    ]
+  },
+  "D_calibration": {
+    "brier_on_later_half_of_val": {
+      "isotonic": 0.02854,
+      "platt": 0.02851,
+      "raw": 0.02844
+    },
+    "chosen": "platt"
+  },
+  "E_thresholds": {
+    "block": {
+      "target_fpr": 0.01,
+      "threshold": 0.27674059587292604,
+      "fpr": 0.01,
+      "recall": 0.2016
+    },
+    "challenge": {
+      "target_fpr": 0.05,
+      "threshold": 0.1212262326544173,
+      "fpr": 0.05,
+      "recall": 0.4453
+    },
+    "table": [
+      {
+        "target_fpr": 0.005,
+        "threshold": 0.34797162792793707,
+        "fpr": 0.005,
+        "recall": 0.1431
+      },
+      {
+        "target_fpr": 0.01,
+        "threshold": 0.27674059587292604,
+        "fpr": 0.01,
+        "recall": 0.2016
+      },
+      {
+        "target_fpr": 0.02,
+        "threshold": 0.2068654935633085,
+        "fpr": 0.02,
+        "recall": 0.2822
+      },
+      {
+        "target_fpr": 0.05,
+        "threshold": 0.1212262326544173,
+        "fpr": 0.05,
+        "recall": 0.4453
+      },
+      {
+        "target_fpr": 0.1,
+        "threshold": 0.07198648558767004,
+        "fpr": 0.1,
+        "recall": 0.5945
+      }
+    ]
+  },
+  "F_test": {
+    "raw": {
+      "pr_auc": 0.1986,
+      "recall_at_1pct_fpr": 0.1435,
+      "recall_at_0.5pct_fpr": 0.0938,
+      "brier": 0.03057
+    },
+    "calibrated": {
+      "pr_auc": 0.1986,
+      "recall_at_1pct_fpr": 0.1435,
+      "recall_at_0.5pct_fpr": 0.0938,
+      "brier": 0.03072
+    },
+    "calibration_table_test": [
+      {
+        "score_range": "0.00-0.01",
+        "n": 38840,
+        "mean_predicted": 0.0051,
+        "actual_fraud_rate": 0.0055
+      },
+      {
+        "score_range": "0.01-0.02",
+        "n": 18996,
+        "mean_predicted": 0.0144,
+        "actual_fraud_rate": 0.0145
+      },
+      {
+        "score_range": "0.02-0.05",
+        "n": 18303,
+        "mean_predicted": 0.0318,
+        "actual_fraud_rate": 0.0353
+      },
+      {
+        "score_range": "0.05-0.10",
+        "n": 9435,
+        "mean_predicted": 0.0704,
+        "actual_fraud_rate": 0.0676
+      },
+      {
+        "score_range": "0.10-0.20",
+        "n": 5802,
+        "mean_predicted": 0.1411,
+        "actual_fraud_rate": 0.1189
+      },
+      {
+        "score_range": "0.20-0.40",
+        "n": 2586,
+        "mean_predicted": 0.2698,
+        "actual_fraud_rate": 0.2111
+      },
+      {
+        "score_range": "0.40-0.60",
+        "n": 479,
+        "mean_predicted": 0.4764,
+        "actual_fraud_rate": 0.334
+      },
+      {
+        "score_range": "0.60-0.80",
+        "n": 161,
+        "mean_predicted": 0.6799,
+        "actual_fraud_rate": 0.5342
+      },
+      {
+        "score_range": "0.80-1.00",
+        "n": 34,
+        "mean_predicted": 0.8597,
+        "actual_fraud_rate": 0.7353
+      }
+    ],
+    "decisions_at_val_thresholds": {
+      "BLOCK": {
+        "share_of_traffic": 0.0175,
+        "fraud_rate_inside": 0.3188
+      },
+      "CHALLENGE": {
+        "share_of_traffic": 0.059,
+        "fraud_rate_inside": 0.1417
+      },
+      "APPROVE": {
+        "share_of_traffic": 0.9235,
+        "fraud_rate_inside": 0.0225
+      },
+      "block_fpr": 0.0123,
+      "block_recall": 0.1609,
+      "block_plus_challenge_fpr": 0.0648,
+      "block_plus_challenge_recall": 0.4022
+    },
+    "test_fraud_rate": 0.0347,
+    "val_fraud_rate": 0.0347
+  }
+}

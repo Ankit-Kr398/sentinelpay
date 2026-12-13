@@ -1,0 +1,106 @@
+{
+  "feature_cost_val": {
+    "v1 + velocity (current)": {
+      "pr_auc": 0.2306,
+      "recall_at_1pct_fpr": 0.1675,
+      "recall_at_0.5pct_fpr": 0.1134
+    },
+    "+ dist1": {
+      "pr_auc": 0.2544,
+      "recall_at_1pct_fpr": 0.1847,
+      "recall_at_0.5pct_fpr": 0.1215
+    },
+    "+ R_emaildomain": {
+      "pr_auc": 0.242,
+      "recall_at_1pct_fpr": 0.1708,
+      "recall_at_0.5pct_fpr": 0.1172
+    },
+    "+ both": {
+      "pr_auc": 0.2664,
+      "recall_at_1pct_fpr": 0.1975,
+      "recall_at_0.5pct_fpr": 0.1276
+    }
+  },
+  "weekly": [
+    {
+      "week": 17,
+      "split": "val",
+      "n": 20524,
+      "fraud_rate": 0.0356,
+      "pr_auc": 0.2753,
+      "pr_auc_over_base_rate": 7.73
+    },
+    {
+      "week": 18,
+      "split": "val",
+      "n": 19622,
+      "fraud_rate": 0.0353,
+      "pr_auc": 0.2035,
+      "pr_auc_over_base_rate": 5.76
+    },
+    {
+      "week": 19,
+      "split": "val",
+      "n": 18630,
+      "fraud_rate": 0.0346,
+      "pr_auc": 0.2495,
+      "pr_auc_over_base_rate": 7.22
+    },
+    {
+      "week": 20,
+      "split": "val",
+      "n": 18460,
+      "fraud_rate": 0.0359,
+      "pr_auc": 0.2265,
+      "pr_auc_over_base_rate": 6.31
+    },
+    {
+      "week": 21,
+      "split": "mixed",
+      "n": 20378,
+      "fraud_rate": 0.0317,
+      "pr_auc": 0.19,
+      "pr_auc_over_base_rate": 6.0
+    },
+    {
+      "week": 22,
+      "split": "test",
+      "n": 20740,
+      "fraud_rate": 0.0285,
+      "pr_auc": 0.1728,
+      "pr_auc_over_base_rate": 6.06
+    },
+    {
+      "week": 23,
+      "split": "test",
+      "n": 20944,
+      "fraud_rate": 0.0325,
+      "pr_auc": 0.1315,
+      "pr_auc_over_base_rate": 4.05
+    },
+    {
+      "week": 24,
+      "split": "test",
+      "n": 20206,
+      "fraud_rate": 0.0367,
+      "pr_auc": 0.1604,
+      "pr_auc_over_base_rate": 4.37
+    },
+    {
+      "week": 25,
+      "split": "test",
+      "n": 17681,
+      "fraud_rate": 0.0416,
+      "pr_auc": 0.1963,
+      "pr_auc_over_base_rate": 4.72
+    },
+    {
+      "week": 26,
+      "split": "test",
+      "n": 2754,
+      "fraud_rate": 0.0432,
+      "pr_auc": 0.1846,
+      "pr_auc_over_base_rate": 4.27
+    }
+  ]
+}

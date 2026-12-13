@@ -1,0 +1,48 @@
+# SentinelPay
+
+Multi-tenant card-not-present (CNP) fraud scoring API, built on the IEEE-CIS dataset.
+`POST /api/v1/score` returns a calibrated fraud score, a decision (APPROVE / CHALLENGE / BLOCK),
+and the top-3 plain-English reasons.
+
+> **Status: work in progress.** Stages 0-1 (data gate, model v1) are done; the API, Redis feature
+> store, auth, audit pipeline and monitoring are being built next.
+
+## What is real and what is simulated
+
+| Element | Status |
+|---|---|
+| Transactions | Real: IEEE-CIS (Vesta), about 590K rows, about 3.5% fraud |
+| Live stream | Simulated: held-out rows replayed in event order |
+| Tenants (merchants) | Simulated: rows split into tenants by hashed card groups |
+| user_id | Proxy built from card1 + addr1 + (transaction day - D1) |
+| Production use | None. Portfolio system with a documented hardening path |
+
+Latency and throughput numbers will appear here only after they are measured with a load test.
+
+## Model v1 (measured results)
+
+Time-based split on `TransactionDT`: days 0-119 train, 120-149 validation, 150+ test.
+19 interpretable features that a merchant can send in one request (no masked V-columns),
+6 of them Redis-style velocity features. Unweighted LightGBM; Platt calibration.
+
+| Metric | Validation | Test (final month) |
+|---|---|---|
+| PR-AUC | 0.273 | 0.199 |
+| Recall at 1% FPR | about 0.20 | 0.144 |
+
+- Velocity features add about +0.012 PR-AUC over payload-only (3 seeds: 0.250 -> 0.262, std below 0.002).
+- Class weighting hurt (PR-AUC 0.189 / 0.134 vs 0.262 unweighted), so the model is trained unweighted.
+- Performance drops roughly 30% (relative to the base rate) in the final month: time drift.
+  This is why the project includes drift monitoring and a retraining loop.
+- Results are from a single dataset and a single split; v2 is planned.
+
+## Repo layout (planned)
+
+`ml/` training and feature code, `app/` API, `worker/` audit worker, `tests/`, `monitoring/`, `loadtest/`.
+Run order for the current stages:
+
+```
+python -m pytest tests/unit
+python -m ml.data_gate --data-dir data/raw
+python -m ml.train --data-dir data/raw --out-dir artifacts/v1
+```

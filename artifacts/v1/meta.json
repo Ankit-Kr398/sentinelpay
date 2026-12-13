@@ -1,0 +1,104 @@
+{
+  "version": "v1",
+  "trained_at": "2026-12-13T10:01:21.744513+00:00",
+  "train_window_days": [
+    0,
+    119
+  ],
+  "val_window_days": [
+    120,
+    149
+  ],
+  "features": [
+    "TransactionAmt",
+    "ProductCD",
+    "card4",
+    "card6",
+    "P_emaildomain",
+    "R_emaildomain",
+    "addr1",
+    "dist1",
+    "DeviceType",
+    "hour",
+    "dow",
+    "amount_cents",
+    "is_night",
+    "tx_count_5m",
+    "tx_count_1h",
+    "spend_1h",
+    "distinct_devices_24h",
+    "seconds_since_last_tx",
+    "amount_vs_user_avg"
+  ],
+  "categorical_features": [
+    "ProductCD",
+    "card4",
+    "card6",
+    "P_emaildomain",
+    "R_emaildomain",
+    "DeviceType"
+  ],
+  "params": {
+    "n_estimators": 3000,
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_child_samples": 100,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "verbose": -1
+  },
+  "best_iteration": 523,
+  "imbalance_strategy": "unweighted",
+  "calibration_method": "platt",
+  "threshold_table": [
+    {
+      "target_fpr": 0.005,
+      "threshold": 0.34797162792793707,
+      "fpr": 0.005,
+      "recall": 0.1431
+    },
+    {
+      "target_fpr": 0.01,
+      "threshold": 0.27674059587292604,
+      "fpr": 0.01,
+      "recall": 0.2016
+    },
+    {
+      "target_fpr": 0.02,
+      "threshold": 0.2068654935633085,
+      "fpr": 0.02,
+      "recall": 0.2822
+    },
+    {
+      "target_fpr": 0.05,
+      "threshold": 0.1212262326544173,
+      "fpr": 0.05,
+      "recall": 0.4453
+    },
+    {
+      "target_fpr": 0.1,
+      "threshold": 0.07198648558767004,
+      "fpr": 0.1,
+      "recall": 0.5945
+    }
+  ],
+  "block": {
+    "target_fpr": 0.01,
+    "threshold": 0.27674059587292604,
+    "fpr": 0.01,
+    "recall": 0.2016
+  },
+  "challenge": {
+    "target_fpr": 0.05,
+    "threshold": 0.1212262326544173,
+    "fpr": 0.05,
+    "recall": 0.4453
+  },
+  "test_metrics_calibrated": {
+    "pr_auc": 0.1986,
+    "recall_at_1pct_fpr": 0.1435,
+    "recall_at_0.5pct_fpr": 0.0938,
+    "brier": 0.03072
+  }
+}

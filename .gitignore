@@ -1,0 +1,18 @@
+# Secrets (never commit these)
+.env
+kaggle.json
+*.pem
+
+# Data (large; download with the Kaggle API)
+data/
+
+# Generated outputs
+reports/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model files: decide at Stage 6 (small ones can be committed or attached to a GitHub Release)
+artifacts/*/model.txt
+artifacts/*/calibrator.joblib
