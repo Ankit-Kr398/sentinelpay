@@ -46,3 +46,12 @@ python -m pytest tests/unit
 python -m ml.data_gate --data-dir data/raw
 python -m ml.train --data-dir data/raw --out-dir artifacts/v1
 ```
+
+## Local database (Stage 4)
+
+```
+# copy .env.example to .env and set a password
+docker compose up -d --wait
+python -m alembic upgrade head
+python -m pytest
+```
