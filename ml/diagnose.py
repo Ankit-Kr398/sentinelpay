@@ -14,8 +14,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 
 from ml.data_gate import load
-from ml.feature_pipeline import (PAYLOAD_FEATURES_V1, VELOCITY_FEATURES, add_payload_features,
-                                 compute_velocity_features)
+from ml.feature_pipeline import PAYLOAD_FEATURES_V1, VELOCITY_FEATURES, build_feature_frame
 from ml.train import VAL_END_DAY, fit, log, metrics, split3
 
 
@@ -24,11 +23,12 @@ def main():
     ap.add_argument("--data-dir", type=Path, default=Path("data/raw"))
     ap.add_argument("--out-dir", type=Path, default=Path("artifacts/v1"))
     args = ap.parse_args()
+    args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    df = add_payload_features(load(args.data_dir))
-    df = df.join(compute_velocity_features(df))
+    df = build_feature_frame(load(args.data_dir))
     train, val, test = split3(df)
-    core = PAYLOAD_FEATURES_V1 + VELOCITY_FEATURES
+    # The ablation baseline is the ORIGINAL 17 features, i.e. without the two restored ones.
+    core = [f for f in PAYLOAD_FEATURES_V1 if f not in ("dist1", "R_emaildomain")] + VELOCITY_FEATURES
 
     # 1. feature cost, validation only
     arms = {"v1 + velocity (current)": core,

@@ -54,6 +54,8 @@ def compute_velocity_features(
     id_col: str = "TransactionID",
 ) -> pd.DataFrame:
     """Return the six velocity features, aligned to df.index (must be unique)."""
+    if not df.index.is_unique:
+        raise ValueError("df.index must be unique (use reset_index(drop=True))")
     d = df[[id_col, user_col, ts_col, amt_col, dev_col]].sort_values(
         [user_col, ts_col, id_col], kind="mergesort"
     )
@@ -147,3 +149,17 @@ def add_payload_features(df: pd.DataFrame) -> pd.DataFrame:
     df["amount_cents"] = (df["TransactionAmt"] % 1).round(2)  # 0.00 for whole-dollar amounts
     df["is_night"] = (df["hour"] < 6).astype("int8")
     return df
+
+
+FEATURES_ALL = PAYLOAD_FEATURES_V1 + VELOCITY_FEATURES
+
+
+def build_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """THE offline entry point: payload features + velocity features, on a copy of df.
+
+    Training, diagnostics and the Stage 5 parity test all call this one function.
+    Needs the columns: TransactionID, user_id, TransactionDT, TransactionAmt, device_id
+    (plus the raw payload columns the model reads).
+    """
+    out = add_payload_features(df.copy())
+    return out.join(compute_velocity_features(out))

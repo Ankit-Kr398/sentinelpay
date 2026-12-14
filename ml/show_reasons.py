@@ -11,7 +11,7 @@ import joblib
 import numpy as np
 
 from ml.data_gate import load
-from ml.feature_pipeline import add_payload_features, compute_velocity_features
+from ml.feature_pipeline import build_feature_frame
 from ml.feature_to_reason import ReasonExplainer
 from ml.train import split3
 
@@ -27,8 +27,7 @@ def main():
     calibrator = joblib.load(args.artifact_dir / "calibrator.joblib")
     explainer = ReasonExplainer.from_artifacts(args.artifact_dir)
 
-    df = add_payload_features(load(args.data_dir))
-    df = df.join(compute_velocity_features(df))
+    df = build_feature_frame(load(args.data_dir))
     _, _, test = split3(df)
 
     raw = explainer.booster.predict(test[explainer.features])
