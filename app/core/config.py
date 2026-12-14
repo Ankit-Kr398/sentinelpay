@@ -17,3 +17,9 @@ def database_url() -> URL:
         port=int(os.getenv("POSTGRES_PORT", "5433")),
         database=os.environ["POSTGRES_DB"],
     )
+
+
+def redis_url() -> str:
+    host = os.getenv("REDIS_HOST", "127.0.0.1")
+    port = int(os.getenv("REDIS_PORT", "6379"))
+    return f"redis://{host}:{port}/0"

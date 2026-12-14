@@ -1,6 +1,6 @@
 """Offline feature definitions. The single source of truth for velocity features.
 
-Contract (app/lua/velocity.lua must match this exactly; enforced by tests/test_parity.py):
+Contract (app/services/lua/velocity.lua must match this exactly; enforced by tests/test_parity.py):
 - Events are ordered by (user, event timestamp, transaction id).
 - Window features use the half-open interval [ts - W, ts): prior events only,
   so events with the same timestamp never count each other.
