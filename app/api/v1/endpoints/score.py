@@ -1,56 +1,101 @@
+import json
 import logging
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Security
+from fastapi.security import APIKeyHeader
 from redis.exceptions import RedisError
 
-from app.core.merchant import MerchantContext, current_merchant
-from app.core.security import pseudonymize
+from app.core.security import hash_api_key, pseudonymize
 from app.schemas.transaction import ScoreRequest, ScoreResponse
+from app.services import auth_service
 from app.services.ml_service import SAFE_VELOCITY
 
 router = APIRouter()
 log = logging.getLogger("sentinelpay")
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+KEY_CACHE_TTL = 300  # seconds; revoking a key deletes its entry at once
+BAD_KEY_TTL = 30     # unknown keys are remembered briefly so floods do not reach Postgres
 RESPONSE_TTL = 600
+
+
+def tenant_for(state, key_hash: str, cached: str | None, cache_ok: bool) -> dict | None:
+    """Tenant config from the Redis cache, else from Postgres (and then cached)."""
+    if cached == "invalid":
+        return None
+    if cached:
+        return json.loads(cached)
+    with state.session_factory() as db:
+        tenant = auth_service.find_active_key(db, key_hash)
+    if cache_ok:
+        try:
+            if tenant:
+                state.redis.set(f"apikey:{key_hash}", json.dumps(tenant), ex=KEY_CACHE_TTL)
+            else:
+                state.redis.set(f"apikey:{key_hash}", "invalid", ex=BAD_KEY_TTL)
+        except RedisError:
+            pass
+    return tenant
 
 
 # A plain "def" endpoint runs in FastAPI's threadpool, so model inference
 # never blocks the event loop.
 @router.post("/api/v1/score", response_model=ScoreResponse)
-def score(body: ScoreRequest, request: Request,
-          merchant: MerchantContext = Depends(current_merchant)):
+def score(body: ScoreRequest, request: Request, api_key: str | None = Security(api_key_header)):
+    if not api_key:
+        raise HTTPException(401, "Missing X-API-Key header")
     state = request.app.state
-    prefix = f"idem:{merchant.id}:{body.transaction_id}"
-    degraded, velocity = False, SAFE_VELOCITY
-    try:
-        # Round trip 1: was this already answered?
-        stored = state.redis.get(f"{prefix}:resp")
-        if stored:
-            return ScoreResponse.model_validate_json(stored)
-        # Round trip 2: claim, read the history, record this event.
-        device = pseudonymize(body.device_id, state.pepper) if body.device_id else None
-        velocity = state.velocity.record_and_read(
-            merchant_id=merchant.id,
-            user_ref=pseudonymize(body.user_id, state.pepper),
-            tx_id=body.transaction_id,
-            ts=body.timestamp,
-            amount=body.amount,
-            device_ref=device,
-            lock_key=f"{prefix}:lock",
-        )
-    except RedisError:
-        log.warning("Redis unavailable; scoring with safe defaults", exc_info=True)
-        degraded, velocity = True, SAFE_VELOCITY
+    key_hash = hash_api_key(api_key)
+    rate_key = f"rl:{key_hash}:{int(state.clock())}"
+    prefix = f"idem:{key_hash}:{body.transaction_id}"
 
-    if velocity is None:
-        raise HTTPException(409, "Transaction already received; retry shortly",
-                            headers={"Retry-After": "1"})
+    # Redis round trip 1: key cache, rate-limit counter, stored response.
+    redis_ok, cached, count, stored = True, None, 0, None
+    try:
+        pipe = state.redis.pipeline(transaction=False)
+        pipe.get(f"apikey:{key_hash}")
+        pipe.incr(rate_key)
+        pipe.expire(rate_key, 2)
+        pipe.get(f"{prefix}:resp")
+        cached, count, _, stored = pipe.execute()
+    except RedisError:
+        log.warning("Redis unavailable; authenticating from Postgres, scoring degraded", exc_info=True)
+        redis_ok = False
+
+    tenant = tenant_for(state, key_hash, cached, cache_ok=redis_ok)
+    if tenant is None:
+        raise HTTPException(401, "Invalid or revoked API key")
+    if redis_ok and count > tenant["rate_limit_rps"]:
+        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": "1"})
+    if stored:
+        return ScoreResponse.model_validate_json(stored)
+
+    # Redis round trip 2: claim this transaction, read history, record it.
+    degraded, velocity = not redis_ok, SAFE_VELOCITY
+    if redis_ok:
+        try:
+            velocity = state.velocity.record_and_read(
+                merchant_id=tenant["merchant_id"],
+                user_ref=pseudonymize(body.user_id, state.pepper),
+                tx_id=body.transaction_id,
+                ts=body.timestamp,
+                amount=body.amount,
+                device_ref=pseudonymize(body.device_id, state.pepper) if body.device_id else None,
+                lock_key=f"{prefix}:lock",
+            )
+        except RedisError:
+            log.warning("Redis failed during scoring; using safe defaults", exc_info=True)
+            degraded, velocity = True, SAFE_VELOCITY
+        if velocity is None:
+            raise HTTPException(409, "Transaction already received; retry shortly",
+                                headers={"Retry-After": "1"})
 
     fraud_score, reasons = state.model.score(body, velocity)
     response = ScoreResponse(
         transaction_id=body.transaction_id,
         fraud_score=fraud_score,
-        decision=state.model.decide(fraud_score, merchant.block_fpr, merchant.challenge_fpr),
+        decision=state.model.decide(fraud_score, tenant["block_fpr"], tenant["challenge_fpr"]),
         top_reasons=reasons,
         model_version=state.model.version,
         processing_ms=round((time.perf_counter() - request.state.started) * 1000, 2),

@@ -66,3 +66,18 @@ python -m uvicorn app.main:app
 ```
 
 No authentication yet (Stage 7): run it locally only.
+
+## Security and tenancy (Stage 7)
+
+- **API keys** (machines): `sk_live_...`, shown once, stored as SHA-256. Cached in Redis for 5 min; revoking deletes the cache entry, so it takes effect immediately.
+- **JWT** (people): 60-minute access token with `sub`, `merchant_id`, `role`. Passwords use Argon2. Roles: `platform_admin`, `merchant_admin`, `analyst`.
+- **Rate limit** per key: fixed one-second window in Redis, HTTP 429 with `Retry-After`.
+- **Tenancy:** every query filters by the merchant in the token; Redis keys are namespaced by merchant (history) or key hash (idempotency, rate limit).
+
+Known limits: no refresh tokens, no login throttling, a fixed rate window allows a short burst at a window edge, and tokens stay valid until they expire even if a user is changed.
+
+First-time setup:
+```
+python -m scripts.create_platform_admin you@example.com
+python -m scripts.seed_demo        # demo shop, users and an API key
+```

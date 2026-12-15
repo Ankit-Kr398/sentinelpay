@@ -23,3 +23,10 @@ def redis_url() -> str:
     host = os.getenv("REDIS_HOST", "127.0.0.1")
     port = int(os.getenv("REDIS_PORT", "6379"))
     return f"redis://{host}:{port}/0"
+
+
+def jwt_secret() -> str:
+    secret = os.getenv("JWT_SECRET", "")
+    if len(secret) < 32:
+        raise RuntimeError("Set JWT_SECRET in .env (at least 32 characters)")
+    return secret

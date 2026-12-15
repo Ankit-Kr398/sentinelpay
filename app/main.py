@@ -8,8 +8,8 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
 
-from app.api.v1.endpoints import score
-from app.core.config import redis_url
+from app.api.v1.endpoints import auth, feedback, merchants, score
+from app.core.config import jwt_secret, redis_url
 from app.services.ml_service import ModelService
 from app.services.redis_service import VelocityStore
 
@@ -20,12 +20,21 @@ def make_redis(url: str) -> Redis:
                           socket_connect_timeout=0.25, retry=Retry(NoBackoff(), 0))
 
 
-def create_app(model_dir=None, redis_client=None, pepper=None) -> FastAPI:
+def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
+               session_factory=None, clock=time.time) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.pepper = pepper or os.getenv("HMAC_PEPPER")
         if not app.state.pepper:
             raise RuntimeError("Set HMAC_PEPPER in .env")
+        app.state.jwt_secret = secret or jwt_secret()
+        app.state.token_minutes = 60
+        app.state.clock = clock  # tests replace it to control the rate-limit window
+        factory = session_factory
+        if factory is None:
+            from app.db.session import SessionLocal  # imported late: needs the database settings
+            factory = SessionLocal
+        app.state.session_factory = factory
         app.state.model = ModelService(model_dir or os.getenv("MODEL_DIR", "artifacts/v1"))
         app.state.redis = redis_client or make_redis(redis_url())
         app.state.velocity = VelocityStore(app.state.redis)
@@ -42,7 +51,8 @@ def create_app(model_dir=None, redis_client=None, pepper=None) -> FastAPI:
     def healthz():
         return {"status": "ok"}
 
-    app.include_router(score.router)
+    for module in (score, auth, merchants, feedback):
+        app.include_router(module.router)
     return app
 
 
