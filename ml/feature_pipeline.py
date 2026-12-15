@@ -19,6 +19,14 @@ W_5M, W_1H, W_24H = 300, 3600, 86400
 DEFAULT_SECONDS_SINCE_LAST = 30 * 86400  # "no prior transaction" = 30 days
 DEFAULT_AMOUNT_RATIO = 1.0
 
+# Money is summed as whole millionths. Integer sums are exact, so offline and Redis
+# give bit-identical values (float sums gave 0.9999999999 vs 1.0, which can flip a tree split).
+AMOUNT_SCALE = 1_000_000
+
+
+def to_units(amount: float) -> int:
+    return int(round(amount * AMOUNT_SCALE))
+
 VELOCITY_FEATURES = [
     "tx_count_5m",
     "tx_count_1h",
@@ -62,7 +70,7 @@ def compute_velocity_features(
     n = len(d)
     g = pd.factorize(d[user_col])[0].astype(np.int64)  # monotonic after sort
     ts = d[ts_col].to_numpy(np.int64)
-    amt = d[amt_col].to_numpy(np.float64)
+    units = np.rint(d[amt_col].to_numpy(np.float64) * AMOUNT_SCALE).astype(np.int64)
     dev = pd.factorize(d[dev_col])[0]  # -1 = missing device
 
     # One sorted key across all users: user blocks never overlap.
@@ -74,11 +82,11 @@ def compute_velocity_features(
         return np.searchsorted(key, key - w, side="left")  # start (inclusive)
 
     lo5, lo1h, lo24 = lo(W_5M), lo(W_1H), lo(W_24H)
-    csum = np.concatenate([[0.0], np.cumsum(amt)])
+    csum = np.concatenate([[0], np.cumsum(units)])
 
     tx_count_5m = hi - lo5
     tx_count_1h = hi - lo1h
-    spend_1h = csum[hi] - csum[lo1h]
+    spend_1h = (csum[hi] - csum[lo1h]) / AMOUNT_SCALE
 
     prev = np.maximum(hi - 1, 0)
     has_prev = (hi > 0) & (g[prev] == g)
@@ -90,7 +98,7 @@ def compute_velocity_features(
     n_prior = idx - group_start
     prior_sum = csum[idx] - csum[group_start]
     with np.errstate(divide="ignore", invalid="ignore"):
-        ratio = np.where(n_prior > 0, amt / (prior_sum / n_prior), DEFAULT_AMOUNT_RATIO)
+        ratio = np.where(n_prior > 0, units * n_prior / prior_sum, DEFAULT_AMOUNT_RATIO)
 
     # Distinct non-missing devices in [ts - 24h, ts): two-pointer sliding window.
     # hi and lo24 are both non-decreasing, so one global pass works.

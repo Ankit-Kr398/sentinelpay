@@ -3,7 +3,8 @@ from pathlib import Path
 
 from redis import Redis
 
-from ml.feature_pipeline import DEFAULT_AMOUNT_RATIO, DEFAULT_SECONDS_SINCE_LAST
+from ml.feature_pipeline import (AMOUNT_SCALE, DEFAULT_AMOUNT_RATIO, DEFAULT_SECONDS_SINCE_LAST,
+                                 to_units)
 
 LOCK_TTL = 30
 # The average uses the user's whole history, so keys must outlive the 24h window.
@@ -27,7 +28,7 @@ class VelocityStore:
         base = f"t:{merchant_id}:u:{user_ref}"
         reply = self._script(
             keys=[f"{base}:txs", f"{base}:data", f"{base}:agg", lock_key],
-            args=[int(ts), tx_id, repr(float(amount)), device_ref or "", LOCK_TTL, HISTORY_TTL],
+            args=[int(ts), tx_id, to_units(amount), device_ref or "", LOCK_TTL, HISTORY_TTL],
         )
         if reply[0] == "DUP":
             return None
@@ -35,8 +36,8 @@ class VelocityStore:
         return {
             "tx_count_5m": c5,
             "tx_count_1h": c1h,
-            "spend_1h": float(spend),
+            "spend_1h": int(spend) / AMOUNT_SCALE,
             "distinct_devices_24h": devices,
             "seconds_since_last_tx": int(ts) - int(float(last_ts)) if last_ts else DEFAULT_SECONDS_SINCE_LAST,
-            "amount_vs_user_avg": float(amount) / (float(total) / int(n)) if n else DEFAULT_AMOUNT_RATIO,
+            "amount_vs_user_avg": to_units(amount) * int(n) / int(total) if n else DEFAULT_AMOUNT_RATIO,
         }

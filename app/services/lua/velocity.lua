@@ -3,6 +3,7 @@
 --
 -- KEYS[1] txs  ZSET  tx_id -> event timestamp
 -- KEYS[2] data HASH  tx_id -> "amount|device" (device empty if missing)
+--                     amounts are whole millionths (see ml/feature_pipeline.py)
 -- KEYS[3] agg  HASH  sum, n over the user's whole history
 -- KEYS[4] idempotency lock
 -- ARGV: ts (integer seconds), tx_id, amount, device, lock_ttl, history_ttl
@@ -38,7 +39,7 @@ local agg = redis.call('HMGET', KEYS[3], 'sum', 'n')
 -- Now record the current event.
 redis.call('ZADD', KEYS[1], ts, tx_id)
 redis.call('HSET', KEYS[2], tx_id, ARGV[3] .. '|' .. ARGV[4])
-redis.call('HINCRBYFLOAT', KEYS[3], 'sum', ARGV[3])
+redis.call('HINCRBY', KEYS[3], 'sum', ARGV[3])
 redis.call('HINCRBY', KEYS[3], 'n', 1)
 
 -- Prune events older than 25h, but always keep the latest earlier one
@@ -57,5 +58,5 @@ for i = 1, 3 do
 end
 
 -- Strings, because Redis truncates Lua numbers to integers in replies.
-return {'OK', c5, c1h, string.format('%.17g', spend), devices,
+return {'OK', c5, c1h, string.format('%.0f', spend), devices,
         last[2] or '', agg[1] or '', agg[2] or ''}

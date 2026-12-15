@@ -46,9 +46,9 @@ def assert_parity(client, merchant, df):
     offline = compute_velocity_features(df)
     online = replay(client, merchant, df)
     for col in VELOCITY_FEATURES:
-        np.testing.assert_allclose(
-            online[col].astype(float), offline[col].astype(float),
-            rtol=1e-9, atol=1e-6, err_msg=col,
+        # Exact equality: even a 1e-12 difference can send a tree down another branch.
+        np.testing.assert_array_equal(
+            online[col].astype(float), offline[col].astype(float), err_msg=col
         )
 
 
@@ -58,7 +58,9 @@ def synthetic(n, users, span, step, seed):
         "TransactionID": np.arange(1, n + 1),
         "user_id": rng.integers(0, users, n).astype(str),
         "TransactionDT": rng.integers(0, span, n) // step * step,  # coarse -> many ties
-        "TransactionAmt": rng.uniform(1, 500, n).round(2),
+        # Half repeated prices: these expose tiny rounding differences.
+        "TransactionAmt": np.where(rng.random(n) < 0.5, rng.choice([29.95, 59.0, 100.1, 335.317], n),
+                                   rng.uniform(1, 500, n).round(3)),
         "device_id": rng.choice(["a", "b", "c", "d|x", None], n),
     })
 

@@ -55,3 +55,14 @@ docker compose up -d --wait
 python -m alembic upgrade head
 python -m pytest
 ```
+
+## Run the scoring API (Stage 6)
+
+```
+# add HMAC_PEPPER to .env (see .env.example) and put the v1 model files in artifacts/v1
+docker compose up -d --wait
+python -m uvicorn app.main:app
+# open http://127.0.0.1:8000/docs
+```
+
+No authentication yet (Stage 7): run it locally only.
