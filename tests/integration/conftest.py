@@ -82,12 +82,14 @@ class Env:
     """An app wired to real Redis and Postgres. Everything it creates is deleted afterwards."""
 
     def __init__(self, model_dir, session_factory, redis_address=None):
+        self.stream = f"audit:test:{uuid.uuid4().hex}"  # never the real stream
         self.now = 5000.0  # fixed clock: the rate-limit second only moves when a test says so
         self.redis = make_redis(redis_address or redis_url())
         self.sessions = session_factory
         self.merchants, self.hashes, self.users = [], [], []
         app = create_app(model_dir, self.redis, pepper="test-pepper", secret=JWT_SECRET,
-                         session_factory=session_factory, clock=lambda: self.now)
+                         session_factory=session_factory, clock=lambda: self.now,
+                         audit_stream=self.stream)
         self._context = TestClient(app)
         self.client = self._context.__enter__()
 
@@ -111,6 +113,10 @@ class Env:
                                    "platform_admin", None)
         self.users.append(user.id)
         return {"Authorization": "Bearer " + create_token(JWT_SECRET, user.id, None, user.role)}
+
+    def worker(self, **kwargs):
+        from worker.audit_worker import AuditWorker
+        return AuditWorker(self.redis, kwargs.pop("sessions", self.sessions), stream=self.stream, **kwargs)
 
     def add_transaction(self, tenant: Tenant) -> str:
         with self.sessions() as db:
@@ -142,6 +148,7 @@ class Env:
                 for pattern in (f"apikey:{h}", f"rl:{h}:*", f"idem:{h}:*"):
                     for key in self.redis.scan_iter(pattern, count=1000):
                         self.redis.delete(key)
+            self.redis.delete(self.stream, f"{self.stream}:dead")
             for m in self.merchants:
                 for key in self.redis.scan_iter(f"t:{m}:*", count=1000):
                     self.redis.delete(key)

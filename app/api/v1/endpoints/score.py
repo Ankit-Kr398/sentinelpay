@@ -8,7 +8,7 @@ from redis.exceptions import RedisError
 
 from app.core.security import hash_api_key, pseudonymize
 from app.schemas.transaction import ScoreRequest, ScoreResponse
-from app.services import auth_service
+from app.services import audit_service, auth_service
 from app.services.ml_service import SAFE_VELOCITY
 
 router = APIRouter()
@@ -73,15 +73,17 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
 
     # Redis round trip 2: claim this transaction, read history, record it.
     degraded, velocity = not redis_ok, SAFE_VELOCITY
+    user_ref = pseudonymize(body.user_id, state.pepper)
+    device_ref = pseudonymize(body.device_id, state.pepper) if body.device_id else None
     if redis_ok:
         try:
             velocity = state.velocity.record_and_read(
                 merchant_id=tenant["merchant_id"],
-                user_ref=pseudonymize(body.user_id, state.pepper),
+                user_ref=user_ref,
                 tx_id=body.transaction_id,
                 ts=body.timestamp,
                 amount=body.amount,
-                device_ref=pseudonymize(body.device_id, state.pepper) if body.device_id else None,
+                device_ref=device_ref,
                 lock_key=f"{prefix}:lock",
             )
         except RedisError:
@@ -91,7 +93,7 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
             raise HTTPException(409, "Transaction already received; retry shortly",
                                 headers={"Retry-After": "1"})
 
-    fraud_score, reasons = state.model.score(body, velocity)
+    fraud_score, reasons, features = state.model.score(body, velocity)
     response = ScoreResponse(
         transaction_id=body.transaction_id,
         fraud_score=fraud_score,
@@ -101,9 +103,24 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
         processing_ms=round((time.perf_counter() - request.state.started) * 1000, 2),
         degraded=degraded,
     )
-    if not degraded:
-        try:
-            state.redis.set(f"{prefix}:resp", response.model_dump_json(), ex=RESPONSE_TTL)
-        except RedisError:
-            log.warning("Could not store the idempotent response", exc_info=True)
+    record = audit_service.build_record(merchant_id=tenant["merchant_id"], body=body, user_ref=user_ref,
+                                        device_ref=device_ref, features=features, response=response)
+    save_response_and_audit(state, prefix, response, record, store_response=not degraded)
     return response
+
+
+def save_response_and_audit(state, prefix, response, record, store_response: bool) -> None:
+    """One pipelined Redis call: the idempotent response and the audit record."""
+    try:
+        pipe = state.redis.pipeline(transaction=False)
+        if store_response:
+            pipe.set(f"{prefix}:resp", response.model_dump_json(), ex=RESPONSE_TTL)
+        pipe.xadd(state.audit_stream, {"data": json.dumps(record)})
+        pipe.execute()
+    except RedisError:
+        # Redis could not take the record, so write it to Postgres ourselves (slower, but not lost).
+        log.warning("Could not queue the audit record; writing it directly", exc_info=True)
+        try:
+            audit_service.insert_rows(state.session_factory, [audit_service.to_row(record)])
+        except Exception:
+            log.error("AUDIT RECORD LOST for transaction %s", record["external_tx_id"], exc_info=True)

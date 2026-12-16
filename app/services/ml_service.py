@@ -30,6 +30,17 @@ def _text(value: str | None, upper: bool = False):
     return value.upper() if upper else value.lower()
 
 
+def _plain(value):
+    """A JSON-safe copy of one feature value (missing becomes None)."""
+    if pd.isna(value):
+        return None
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    return value
+
+
 class ModelService:
     def __init__(self, model_dir):
         model_dir = Path(model_dir)
@@ -65,9 +76,12 @@ class ModelService:
                 df[col] = df[col].astype(np.float64)
         return df[self.features]
 
-    def score(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str]]:
-        raw, reasons = self.explainer.explain(self.frame(req, velocity))
-        return float(self.calibrator.predict(raw)[0]), reasons[0]
+    def score(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
+        """Return (calibrated score, reasons, the exact feature vector the model saw)."""
+        frame = self.frame(req, velocity)
+        raw, reasons = self.explainer.explain(frame)
+        features = {name: _plain(value) for name, value in frame.iloc[0].items()}
+        return float(self.calibrator.predict(raw)[0]), reasons[0], features
 
     def decide(self, score: float, block_fpr: float, challenge_fpr: float) -> str:
         if score >= self.thresholds[block_fpr]:

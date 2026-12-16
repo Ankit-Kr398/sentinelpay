@@ -81,3 +81,16 @@ First-time setup:
 python -m scripts.create_platform_admin you@example.com
 python -m scripts.seed_demo        # demo shop, users and an API key
 ```
+
+## Audit pipeline (Stage 8)
+
+After a decision is built, the API does one pipelined Redis call: store the idempotent response and `XADD` an audit record to `audit:stream`. The `audit-worker` container reads the stream through a consumer group, inserts batches into PostgreSQL with `ON CONFLICT DO NOTHING`, and only then acknowledges and removes them.
+
+- Worker crash: unacknowledged records are claimed again after 30 s.
+- Postgres down: records wait in the stream.
+- Malformed record: moved to `audit:stream:dead`; the rest continue.
+- Redis down: the API writes the record to Postgres directly.
+- Not stored: raw `user_id`, `device_id`, `ip_address` (only HMACs).
+
+Run the worker: `docker compose up -d --build --wait`, or locally `python -m worker.audit_worker`.
+Replayed IEEE-CIS data has dataset-relative timestamps, so `event_ts` shows dates in 1970.

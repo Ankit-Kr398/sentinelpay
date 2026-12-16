@@ -21,7 +21,7 @@ def make_redis(url: str) -> Redis:
 
 
 def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
-               session_factory=None, clock=time.time) -> FastAPI:
+               session_factory=None, clock=time.time, audit_stream="audit:stream") -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.pepper = pepper or os.getenv("HMAC_PEPPER")
@@ -29,6 +29,7 @@ def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
             raise RuntimeError("Set HMAC_PEPPER in .env")
         app.state.jwt_secret = secret or jwt_secret()
         app.state.token_minutes = 60
+        app.state.audit_stream = audit_stream
         app.state.clock = clock  # tests replace it to control the rate-limit window
         factory = session_factory
         if factory is None:
