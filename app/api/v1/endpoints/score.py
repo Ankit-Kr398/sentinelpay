@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 from redis.exceptions import RedisError
 
+from app.core import metrics
 from app.core.security import hash_api_key, pseudonymize
 from app.schemas.transaction import ScoreRequest, ScoreResponse
 from app.services import audit_service, auth_service
@@ -62,13 +63,16 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
     except RedisError:
         log.warning("Redis unavailable; authenticating from Postgres, scoring degraded", exc_info=True)
         redis_ok = False
+        metrics.REDIS_FALLBACK.inc()
 
     tenant = tenant_for(state, key_hash, cached, cache_ok=redis_ok)
     if tenant is None:
         raise HTTPException(401, "Invalid or revoked API key")
     if redis_ok and count > tenant["rate_limit_rps"]:
+        metrics.RATE_LIMITED.inc()
         raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": "1"})
     if stored:
+        metrics.IDEMPOTENT_REPLAYS.inc()
         return ScoreResponse.model_validate_json(stored)
 
     # Redis round trip 2: claim this transaction, read history, record it.
@@ -89,11 +93,14 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
         except RedisError:
             log.warning("Redis failed during scoring; using safe defaults", exc_info=True)
             degraded, velocity = True, SAFE_VELOCITY
+            metrics.REDIS_FALLBACK.inc()
         if velocity is None:
             raise HTTPException(409, "Transaction already received; retry shortly",
                                 headers={"Retry-After": "1"})
 
+    model_started = time.perf_counter()
     fraud_score, reasons, features = state.model.score(body, velocity)
+    metrics.INFERENCE.observe(time.perf_counter() - model_started)
     response = ScoreResponse(
         transaction_id=body.transaction_id,
         fraud_score=fraud_score,
@@ -103,6 +110,9 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
         processing_ms=round((time.perf_counter() - request.state.started) * 1000, 2),
         degraded=degraded,
     )
+    metrics.REQUEST.observe(response.processing_ms / 1000)
+    metrics.DECISIONS.labels(response.decision, tenant["merchant_id"]).inc()
+    metrics.SCORE.observe(fraud_score)
     record = audit_service.build_record(merchant_id=tenant["merchant_id"], body=body, user_ref=user_ref,
                                         device_ref=device_ref, features=features, response=response)
     save_response_and_audit(state, prefix, response, record, store_response=not degraded)
@@ -120,6 +130,7 @@ def save_response_and_audit(state, prefix, response, record, store_response: boo
     except RedisError:
         # Redis could not take the record, so write it to Postgres ourselves (slower, but not lost).
         log.warning("Could not queue the audit record; writing it directly", exc_info=True)
+        metrics.REDIS_FALLBACK.inc()
         try:
             audit_service.insert_rows(state.session_factory, [audit_service.to_row(record)])
         except Exception:

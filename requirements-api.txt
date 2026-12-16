@@ -1,0 +1,16 @@
+# What the API image needs (same versions as requirements.txt, without test and plotting tools)
+pandas==3.0.6
+numpy==2.5.4
+lightgbm==4.7.0
+scikit-learn==1.9.1
+sqlalchemy~=2.1.10
+psycopg[binary]~=3.3.10
+redis~=8.2.1
+fastapi~=0.168.1
+uvicorn~=0.57.0
+gunicorn~=27.0
+uvicorn-worker~=0.4
+prometheus-client~=0.27
+PyJWT>=2.7,<3
+argon2-cffi~=25.1
+python-dotenv~=1.2

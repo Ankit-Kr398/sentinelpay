@@ -94,3 +94,12 @@ After a decision is built, the API does one pipelined Redis call: store the idem
 
 Run the worker: `docker compose up -d --build --wait`, or locally `python -m worker.audit_worker`.
 Replayed IEEE-CIS data has dataset-relative timestamps, so `event_ts` shows dates in 1970.
+
+## Monitoring and drift (Stage 9)
+
+`docker compose up -d --build --wait` starts the API (Gunicorn, several workers), the audit worker, the drift job, Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3000, user `admin`).
+
+- **Metrics** at `/metrics` (multiprocess mode, so all workers add up): request and model-only latency histograms, decisions by merchant, score histogram, `redis_fallback_total`, `rate_limited_total`, `idempotent_replays_total`, `audit_stream_lag`.
+- **Drift:** `python -m ml.make_reference` saves reference distributions (validation days 120-149). `monitoring/drift_job.py` compares the last 5 minutes of decisions with them using PSI and exposes `drift_psi{feature}`. A Prometheus alert fires above 0.2.
+- **Demo:** `scripts/generate_traffic.py` replays held-out rows (`--mode normal`), then the same stream with larger amounts, new devices and bursts (`--mode drift`).
+- `/metrics` has no authentication: keep it on a private network.

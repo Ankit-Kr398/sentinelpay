@@ -2,7 +2,8 @@
 .venv
 .env
 data
-artifacts
 __pycache__
 *.pyc
 .pytest_cache
+artifacts/*/model.txt
+artifacts/*/calibrator.joblib

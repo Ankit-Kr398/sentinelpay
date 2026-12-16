@@ -17,6 +17,7 @@ def main():
         analyst = svc.create_user(db, f"analyst-{tag}@demo.example", password, "analyst", merchant.id)
         _, key = svc.issue_api_key(db, merchant.id, "demo key")
     print(f"Merchant:  Demo Shop {tag}")
+    print(f"Merchant id: {merchant.id}")
     print(f"Admin:     {admin.email}")
     print(f"Analyst:   {analyst.email}")
     print(f"Password:  {password}   (same for both)")

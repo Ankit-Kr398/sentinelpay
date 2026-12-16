@@ -1,0 +1,18 @@
+groups:
+  - name: sentinelpay
+    rules:
+      - alert: FeatureDriftHigh
+        expr: max by (feature) (drift_psi) > 0.2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "PSI for {{ $labels.feature }} is above 0.2"
+          description: "Recent traffic no longer looks like the reference period."
+      - alert: AuditBacklog
+        expr: audit_stream_lag > 500
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 500 audit records are waiting to be saved"

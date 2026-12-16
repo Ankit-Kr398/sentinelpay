@@ -11,7 +11,8 @@ import pytest
 from redis import Redis
 
 from app.core.config import redis_url
-from app.services.redis_service import VelocityStore
+from app.core.security import pseudonymize
+from app.services.redis_service import VelocityStore, seed_history
 from ml.feature_pipeline import VELOCITY_FEATURES, build_user_id, compute_velocity_features
 
 DATA_DIR = Path("data/raw")
@@ -102,3 +103,25 @@ def test_duplicate_is_not_counted_twice(redis_and_merchant):
     client.delete(f"idem:{merchant}:1:lock")
     assert send("1", 1000) is None          # lock gone, already recorded
     assert send("2", 1100)["tx_count_5m"] == 1
+
+
+def test_replay_started_from_seeded_history_matches_offline(redis_and_merchant):
+    """Seeding history (used by scripts/generate_traffic.py) must be equivalent to replaying it."""
+    client, merchant = redis_and_merchant
+    df = synthetic(2500, users=60, span=40 * 86400, step=3600, seed=3)
+    ordered = df.sort_values(["TransactionDT", "TransactionID"])
+    split = 1200  # the boundary can fall between same-timestamp rows on purpose
+    history, live = ordered.iloc[:split], ordered.iloc[split:]
+    seed_history(client, merchant, history, "test-pepper", int(live["TransactionDT"].iloc[0]))
+    store = VelocityStore(client)
+    online = {}
+    for index, r in zip(live.index, live.itertuples()):
+        online[index] = store.record_and_read(
+            merchant_id=merchant, user_ref=pseudonymize(r.user_id, "test-pepper"),
+            tx_id=str(r.TransactionID), ts=r.TransactionDT, amount=r.TransactionAmt,
+            device_ref=pseudonymize(r.device_id, "test-pepper") if pd.notna(r.device_id) else None,
+            lock_key=f"idem:{merchant}:{r.TransactionID}:lock")
+    online = pd.DataFrame.from_dict(online, orient="index")
+    offline = compute_velocity_features(df).loc[live.index]
+    for col in VELOCITY_FEATURES:
+        np.testing.assert_array_equal(online[col].astype(float), offline[col].astype(float), err_msg=col)

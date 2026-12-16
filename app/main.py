@@ -9,6 +9,7 @@ from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 from app.api.v1.endpoints import auth, feedback, merchants, score
+from app.core import metrics
 from app.core.config import jwt_secret, redis_url
 from app.services.ml_service import ModelService
 from app.services.redis_service import VelocityStore
@@ -52,7 +53,7 @@ def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
     def healthz():
         return {"status": "ok"}
 
-    for module in (score, auth, merchants, feedback):
+    for module in (score, auth, merchants, feedback, metrics):
         app.include_router(module.router)
     return app
 
