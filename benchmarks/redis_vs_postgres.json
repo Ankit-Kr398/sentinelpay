@@ -1,0 +1,154 @@
+{
+ "environment": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+  "logical_cores": 8,
+  "postgres": "16.16",
+  "redis": "7.4.12"
+ },
+ "setup": {
+  "payments": 159329,
+  "customers": 10020,
+  "days": 30,
+  "timed_ops": 2000,
+  "writer_processes": 4
+ },
+ "results": [
+  {
+   "group": "typical customer (about 10 payments of history)",
+   "operation": "Redis: Lua script (read + record)",
+   "idle": {
+    "p50": 0.92395,
+    "p95": 1.337995,
+    "p99": 1.8677839999999999,
+    "mean": 1.0393967499999999
+   },
+   "loaded": {
+    "p50": 1.37675,
+    "p95": 1.7589599999999999,
+    "p99": 2.281156,
+    "mean": 1.4108613
+   },
+   "background_writes_per_s": 2794
+  },
+  {
+   "group": "typical customer (about 10 payments of history)",
+   "operation": "PostgreSQL: query only (no write)",
+   "idle": {
+    "p50": 2.51745,
+    "p95": 3.1124099999999997,
+    "p99": 4.536883,
+    "mean": 2.5830558
+   },
+   "loaded": {
+    "p50": 4.2014,
+    "p95": 5.30424,
+    "p99": 6.694974,
+    "mean": 4.3131549
+   },
+   "background_writes_per_s": 594
+  },
+  {
+   "group": "typical customer (about 10 payments of history)",
+   "operation": "PostgreSQL: query + insert + commit",
+   "idle": {
+    "p50": 4.365600000000001,
+    "p95": 5.724094999999999,
+    "p99": 6.951133,
+    "mean": 4.56894725
+   },
+   "loaded": {
+    "p50": 6.8067,
+    "p95": 8.77994,
+    "p99": 12.574008999999997,
+    "mean": 7.141229099999999
+   },
+   "background_writes_per_s": 560
+  },
+  {
+   "group": "typical customer (about 10 payments of history)",
+   "operation": "PostgreSQL: same, asynchronous commit",
+   "idle": {
+    "p50": 3.4176,
+    "p95": 4.733899999999999,
+    "p99": 5.915189999999999,
+    "mean": 3.68106715
+   },
+   "loaded": {
+    "p50": 5.735,
+    "p95": 7.617109999999999,
+    "p99": 9.136354,
+    "mean": 6.0218982
+   },
+   "background_writes_per_s": 667
+  },
+  {
+   "group": "busy customer (3,000 payments of history)",
+   "operation": "Redis: Lua script (read + record)",
+   "idle": {
+    "p50": 1.07015,
+    "p95": 1.6403849999999995,
+    "p99": 1.997268,
+    "mean": 1.14602245
+   },
+   "loaded": {
+    "p50": 1.8822,
+    "p95": 2.5173550000000002,
+    "p99": 3.168132,
+    "mean": 1.94108335
+   },
+   "background_writes_per_s": 2039
+  },
+  {
+   "group": "busy customer (3,000 payments of history)",
+   "operation": "PostgreSQL: query only (no write)",
+   "idle": {
+    "p50": 6.95725,
+    "p95": 8.306714999999999,
+    "p99": 10.171982,
+    "mean": 7.1277099
+   },
+   "loaded": {
+    "p50": 11.58315,
+    "p95": 14.410815,
+    "p99": 19.031022999999998,
+    "mean": 11.8663305
+   },
+   "background_writes_per_s": 268
+  },
+  {
+   "group": "busy customer (3,000 payments of history)",
+   "operation": "PostgreSQL: query + insert + commit",
+   "idle": {
+    "p50": 9.6363,
+    "p95": 11.231944999999998,
+    "p99": 12.997695,
+    "mean": 9.8395505
+   },
+   "loaded": {
+    "p50": 20.03855,
+    "p95": 52.89711,
+    "p99": 88.023527,
+    "mean": 25.3076914
+   },
+   "background_writes_per_s": 164
+  },
+  {
+   "group": "busy customer (3,000 payments of history)",
+   "operation": "PostgreSQL: same, asynchronous commit",
+   "idle": {
+    "p50": 10.1912,
+    "p95": 12.863644999999998,
+    "p99": 15.675403999999999,
+    "mean": 10.451014900000002
+   },
+   "loaded": {
+    "p50": 16.576900000000002,
+    "p95": 22.382624999999997,
+    "p99": 28.50309,
+    "mean": 17.21548655
+   },
+   "background_writes_per_s": 225
+  }
+ ]
+}

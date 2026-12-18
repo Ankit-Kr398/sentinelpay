@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.services.ml_service import ModelService
 from ml.feature_pipeline import CATEGORICAL_FEATURES, build_feature_frame, build_user_id
 from tests.integration.conftest import Env
 
@@ -91,3 +92,31 @@ def test_api_scores_match_offline_scores_on_real_data(session_factory):
         np.testing.assert_allclose(got, expected, rtol=1e-9, atol=1e-9)
     finally:
         env.close()
+
+
+def test_reasons_can_be_limited_to_flagged_decisions(env):
+    """REASONS_FOR=flagged skips the expensive explanation for approved payments only."""
+    t = env.tenant()
+    model = env.client.app.state.model
+    explained = []
+    real = model.reasons
+    model.reasons = lambda *args: (explained.append(1), real(*args))[1]
+
+    def decide_everything_as(threshold):
+        model.thresholds = {0.01: threshold, 0.05: threshold}  # 2.0: always APPROVE, 0.0: always BLOCK
+
+    def send(tx_id):
+        return env.client.post("/api/v1/score", json=payload(tx_id), headers=t.headers).json()
+
+    model.reasons_for, _ = "flagged", decide_everything_as(2.0)
+    approved = send("a")
+    assert approved["decision"] == "APPROVE" and approved["top_reasons"] == [] and explained == []
+    decide_everything_as(0.0)
+    assert send("b")["decision"] == "BLOCK" and len(explained) == 1
+    model.reasons_for, _ = "all", decide_everything_as(2.0)
+    assert send("c")["decision"] == "APPROVE" and len(explained) == 2  # the default explains everything
+
+
+def test_unknown_reasons_mode_is_refused_at_startup(tiny_model):
+    with pytest.raises(ValueError):
+        ModelService(tiny_model, reasons_for="sometimes")

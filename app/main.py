@@ -41,7 +41,8 @@ def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
             from app.db.session import SessionLocal  # imported late: needs the database settings
             factory = SessionLocal
         app.state.session_factory = factory
-        app.state.model = ModelService(model_dir or os.getenv("MODEL_DIR", "artifacts/v1"))
+        app.state.model = ModelService(model_dir or os.getenv("MODEL_DIR", "artifacts/v1"),
+                                       reasons_for=os.getenv("REASONS_FOR", "all"))
         app.state.redis = redis_client or make_redis(redis_url())
         app.state.velocity = VelocityStore(app.state.redis)
         yield

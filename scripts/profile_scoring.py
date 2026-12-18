@@ -37,7 +37,8 @@ def main():
     booster = model.explainer.booster
     print(f"{booster.num_trees()} trees\n")
     print("score(), pandas path (before)     ", timed(lambda: model.score_with_pandas(req, SAFE_VELOCITY), args.n))
-    print("score(), current path             ", timed(lambda: model.score(req, SAFE_VELOCITY), args.n))
+    print("score(), current path (+ reasons)  ", timed(lambda: model.score(req, SAFE_VELOCITY), args.n))
+    print("score alone, no reasons            ", timed(lambda: model.predict(req, SAFE_VELOCITY), args.n))
     print("  of which: reasons (TreeSHAP)    ", timed(lambda: booster.predict(row, pred_contrib=True, num_threads=1), args.n))
     print("  for comparison: score only      ", timed(lambda: booster.predict(row, num_threads=1), args.n))
 

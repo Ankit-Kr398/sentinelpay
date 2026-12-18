@@ -40,8 +40,19 @@ def _plain(value):
     return value
 
 
+REASON_MODES = ("all", "flagged")
+
+
 class ModelService:
-    def __init__(self, model_dir):
+    def __init__(self, model_dir, reasons_for: str = "all"):
+        """reasons_for: "all" explains every decision; "flagged" only CHALLENGE and BLOCK.
+
+        The explanation (TreeSHAP) is most of the CPU a request uses, so "flagged" lets far more
+        requests through on the same hardware. An approved payment then has no reasons.
+        """
+        if reasons_for not in REASON_MODES:
+            raise ValueError(f"reasons_for must be one of {REASON_MODES}")
+        self.reasons_for = reasons_for
         model_dir = Path(model_dir)
         meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
         self.version = meta["version"]
@@ -109,13 +120,26 @@ class ModelService:
                 numbers.append(value)
         return numbers, values
 
-    def score(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
-        """Return (calibrated score, reasons, the exact feature vector the model saw)."""
+    def predict(self, req: ScoreRequest, velocity: dict) -> tuple[float, list, list]:
+        """The calibrated score alone (a fraction of a millisecond), plus the row for explaining it."""
         numbers, values = self.row(req, velocity)
-        raw, reasons = self.explainer.explain_row(numbers, values)
-        features = {name: None if isinstance(v, float) and v != v else v
-                    for name, v in zip(self.features, values)}
-        return float(self.calibrator.predict(np.array([raw]))[0]), reasons, features
+        raw = float(self.explainer.booster.predict(np.asarray([numbers]), num_threads=1)[0])
+        return float(self.calibrator.predict(np.array([raw]))[0]), numbers, values
+
+    def wants_reasons(self, decision: str) -> bool:
+        return self.reasons_for == "all" or decision != "APPROVE"
+
+    def reasons(self, numbers: list, values: list) -> list[str]:
+        """Up to three sentences on why the score is what it is (TreeSHAP: the slow part)."""
+        return self.explainer.explain_row(numbers, values)[1]
+
+    def feature_vector(self, values: list) -> dict:
+        return {name: None if isinstance(v, float) and v != v else v for name, v in zip(self.features, values)}
+
+    def score(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
+        """Return (calibrated score, reasons, the exact feature vector the model saw). Always explains."""
+        score, numbers, values = self.predict(req, velocity)
+        return score, self.reasons(numbers, values), self.feature_vector(values)
 
     def score_with_pandas(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
         """Same answer through the slow pandas path. Used only to test score()."""

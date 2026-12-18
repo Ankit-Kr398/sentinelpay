@@ -99,12 +99,15 @@ def score(body: ScoreRequest, request: Request, api_key: str | None = Security(a
                                 headers={"Retry-After": "1"})
 
     model_started = time.perf_counter()
-    fraud_score, reasons, features = state.model.score(body, velocity)
+    fraud_score, numbers, values = state.model.predict(body, velocity)
+    decision = state.model.decide(fraud_score, tenant["block_fpr"], tenant["challenge_fpr"])
+    reasons = state.model.reasons(numbers, values) if state.model.wants_reasons(decision) else []
     metrics.INFERENCE.observe(time.perf_counter() - model_started)
+    features = state.model.feature_vector(values)
     response = ScoreResponse(
         transaction_id=body.transaction_id,
         fraud_score=fraud_score,
-        decision=state.model.decide(fraud_score, tenant["block_fpr"], tenant["challenge_fpr"]),
+        decision=decision,
         top_reasons=reasons,
         model_version=state.model.version,
         processing_ms=round((time.perf_counter() - request.state.started) * 1000, 2),
