@@ -6,15 +6,15 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 from dotenv import load_dotenv
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 load_dotenv()
 if not os.getenv("POSTGRES_PASSWORD"):
     pytest.skip("no database configured (.env)", allow_module_level=True)
 
-from app.db.models import Merchant, Transaction, User
-from app.db.session import engine
+from app.db.models import Merchant, Transaction, User  # noqa: E402
+from app.db.session import engine  # noqa: E402
 
 
 @pytest.fixture

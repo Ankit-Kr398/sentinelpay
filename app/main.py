@@ -1,5 +1,6 @@
 """Run: python -m uvicorn app.main:app"""
 import os
+import sys
 import time
 from contextlib import asynccontextmanager
 
@@ -28,6 +29,9 @@ def create_app(model_dir=None, redis_client=None, pepper=None, secret=None,
         app.state.pepper = pepper or os.getenv("HMAC_PEPPER")
         if not app.state.pepper:
             raise RuntimeError("Set HMAC_PEPPER in .env")
+        interval = os.getenv("PY_SWITCH_INTERVAL")  # experiment knob; unset means Python's default (5 ms)
+        if interval:
+            sys.setswitchinterval(float(interval))
         app.state.jwt_secret = secret or jwt_secret()
         app.state.token_minutes = 60
         app.state.audit_stream = audit_stream

@@ -6,8 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ml.feature_pipeline import (DEFAULT_AMOUNT_RATIO, DEFAULT_SECONDS_SINCE_LAST, FEATURES_ALL,
-                                 build_feature_frame, compute_velocity_features)
+from ml.feature_pipeline import (
+    DEFAULT_AMOUNT_RATIO,
+    DEFAULT_SECONDS_SINCE_LAST,
+    FEATURES_ALL,
+    build_feature_frame,
+    compute_velocity_features,
+)
 from tests.unit.test_velocity_bruteforce import make_data
 
 

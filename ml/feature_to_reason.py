@@ -147,6 +147,14 @@ class ReasonExplainer:
         """Row sum = raw log-odds, so this equals booster.predict(X) without a second pass."""
         return 1.0 / (1.0 + np.exp(-contrib.sum(axis=1)))
 
+    def explain_row(self, numbers, values, k=3):
+        """One transaction, no pandas: `numbers` is the model input row (categories as codes),
+        `values` the same row as people read it (strings, NaN for missing).
+        One thread: with many requests at once, the web workers are the parallelism."""
+        contrib = self.booster.predict(np.asarray([numbers], dtype=np.float64), pred_contrib=True, num_threads=1)
+        reasons = reasons_for_row(self.features, values, contrib[0, :-1], k, self.min_contribution)
+        return float(self.raw_probability(contrib)[0]), reasons
+
     def explain(self, X, k=3):
         """Return (raw_probability array, list of reason lists), one entry per row of X."""
         contrib = self.contributions(X)

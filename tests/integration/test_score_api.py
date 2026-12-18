@@ -28,7 +28,7 @@ def test_retry_returns_the_same_response_and_counts_once(env):
     t = env.tenant()
     first = env.client.post("/api/v1/score", json=payload(), headers=t.headers).json()
     assert env.client.post("/api/v1/score", json=payload(), headers=t.headers).json() == first
-    [history] = list(env.redis.scan_iter(f"t:{t.merchant_id}:u:*:txs"))
+    [history] = list(env.redis.scan_iter(f"t2:{t.merchant_id}:u:*:txs"))
     assert env.redis.zcard(history) == 1
     assert "alice" not in history  # user ID is pseudonymized
 

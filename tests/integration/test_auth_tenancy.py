@@ -176,6 +176,6 @@ def test_same_user_and_transaction_id_never_mix_between_merchants(env):
     # B sends the same transaction and user: a fresh answer, not A's stored one and not a 409.
     second = env.client.post(SCORE, json={**body("same-id"), "amount": 999.0}, headers=b.headers)
     assert second.status_code == 200 and second.json() != first
-    histories = {m: list(env.redis.scan_iter(f"t:{m}:u:*:txs")) for m in (a.merchant_id, b.merchant_id)}
+    histories = {m: list(env.redis.scan_iter(f"t2:{m}:u:*:txs")) for m in (a.merchant_id, b.merchant_id)}
     assert all(len(h) == 1 for h in histories.values())
     assert env.redis.zcard(histories[a.merchant_id][0]) == 1

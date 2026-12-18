@@ -10,8 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_session, require_role
 from app.db.models import ApiKey, Merchant
-from app.schemas.auth import (ApiKeyCreate, ApiKeyCreated, ApiKeyOut, MerchantCreate,
-                              MerchantOut, UserCreate, UserOut)
+from app.schemas.auth import ApiKeyCreate, ApiKeyCreated, ApiKeyOut, MerchantCreate, MerchantOut, UserCreate, UserOut
 from app.services import auth_service as svc
 
 router = APIRouter(prefix="/admin")

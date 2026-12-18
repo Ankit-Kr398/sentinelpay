@@ -3,19 +3,20 @@ import uuid
 from datetime import datetime, timezone
 
 import numpy as np
-import pytest
+from prometheus_client import REGISTRY
 
 from app.db.models import Transaction
 from monitoring.drift_job import MONITORED, compute_once, publish
 from monitoring.psi import make_reference
-from prometheus_client import REGISTRY
 
 RNG = np.random.default_rng(1)  # fixed seed: the tests are repeatable
 
 
 def draw(n, amount_factor=1.0):
     """Live-like values; the reference is built from the same family, so unshifted data is calm."""
-    mixed = lambda p, hi: np.where(RNG.random(n) < p, RNG.integers(1, hi, n), 0)
+    def mixed(p, hi):
+        return np.where(RNG.random(n) < p, RNG.integers(1, hi, n), 0)
+
     return {"TransactionAmt": RNG.lognormal(4, 1, n) * amount_factor, "tx_count_5m": mixed(0.05, 3),
             "tx_count_1h": mixed(0.1, 4), "spend_1h": mixed(0.1, 4) * RNG.lognormal(4, 1, n),
             "distinct_devices_24h": mixed(0.05, 3),

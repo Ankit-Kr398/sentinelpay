@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.core.config import redis_url
-from app.core.security import create_token, hash_api_key
+from app.core.security import create_token
 from app.db.models import Transaction
 from app.main import create_app, make_redis
 from app.services import auth_service as svc
@@ -103,7 +103,9 @@ class Env:
             row, key = svc.issue_api_key(db, merchant.id, "test")
         self.merchants.append(merchant.id)
         self.hashes.append(row.key_hash)
-        token = lambda user: create_token(JWT_SECRET, user.id, merchant.id, user.role)
+        def token(user):
+            return create_token(JWT_SECRET, user.id, merchant.id, user.role)
+
         return Tenant(str(merchant.id), key, str(row.id), row.key_hash, str(admin.id),
                       str(analyst.id), token(admin), token(analyst))
 
@@ -150,7 +152,7 @@ class Env:
                         self.redis.delete(key)
             self.redis.delete(self.stream, f"{self.stream}:dead")
             for m in self.merchants:
-                for key in self.redis.scan_iter(f"t:{m}:*", count=1000):
+                for key in self.redis.scan_iter(f"t2:{m}:*", count=1000):
                     self.redis.delete(key)
         except Exception:  # Redis may be intentionally unreachable in a test
             pass

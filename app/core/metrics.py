@@ -6,8 +6,15 @@ With several worker processes, set PROMETHEUS_MULTIPROC_DIR before the app start
 import os
 
 from fastapi import APIRouter, Request, Response
-from prometheus_client import (CONTENT_TYPE_LATEST, REGISTRY, CollectorRegistry, Counter, Histogram,
-                               generate_latest, multiprocess)
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    REGISTRY,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+    generate_latest,
+    multiprocess,
+)
 from redis.exceptions import RedisError
 
 # Seconds. Dense around the 25 ms design goal.

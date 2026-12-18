@@ -16,3 +16,7 @@ __pycache__/
 # Model files: decide at Stage 6 (small ones can be committed or attached to a GitHub Release)
 artifacts/*/model.txt
 artifacts/*/calibrator.joblib
+
+# Load test and benchmark output: keep only the written summary
+loadtest/results/*
+!loadtest/results/summary*.md

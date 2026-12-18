@@ -24,8 +24,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss
 
 from ml.calibrate import choose_and_fit, operating_point
 from ml.data_gate import load, recall_at_fpr
-from ml.feature_pipeline import (CATEGORICAL_FEATURES, PAYLOAD_FEATURES_V1, VELOCITY_FEATURES,
-                                 build_feature_frame)
+from ml.feature_pipeline import CATEGORICAL_FEATURES, PAYLOAD_FEATURES_V1, VELOCITY_FEATURES, build_feature_frame
 
 BASE_PARAMS = dict(n_estimators=3000, learning_rate=0.05, num_leaves=63, min_child_samples=100,
                    subsample=0.8, subsample_freq=1, colsample_bytree=0.8, verbose=-1)

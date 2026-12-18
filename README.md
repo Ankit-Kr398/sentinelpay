@@ -103,3 +103,31 @@ Replayed IEEE-CIS data has dataset-relative timestamps, so `event_ts` shows date
 - **Drift:** `python -m ml.make_reference` saves reference distributions (validation days 120-149). `monitoring/drift_job.py` compares the last 5 minutes of decisions with them using PSI and exposes `drift_psi{feature}`. A Prometheus alert fires above 0.2.
 - **Demo:** `scripts/generate_traffic.py` replays held-out rows (`--mode normal`), then the same stream with larger amounts, new devices and bursts (`--mode drift`).
 - `/metrics` has no authentication: keep it on a private network.
+
+## Performance and tests (Stage 10)
+
+![CI](https://github.com/Ankit-Kr398/sentinelpay/actions/workflows/ci.yml/badge.svg)
+
+GitHub Actions runs `ruff`, the tests (against real Redis and Postgres containers) with coverage, and builds both Docker images. Coverage leaves out the offline scripts that are run by hand (training, data checks, reports).
+
+How the numbers are measured (run these yourself; only measured numbers belong in a results table):
+
+```
+python -m scripts.profile_scoring                 # model step only, real model
+python -m scripts.seed_demo --rate-limit 100000   # a shop for the load test
+python -m loadtest.run --api-key sk_live_... --workers 2 --users 25 50 100
+python -m scripts.benchmark_redis_vs_pg           # Redis vs PostgreSQL, idle and under write load
+```
+
+- **Load test:** Locust, one request per second per simulated client. It reports the time inside the app (the project's one latency metric, taken from `processing_ms` in each response) and the time the client waited. Written to `loadtest/results/summary.md`.
+- **Benchmark:** the same velocity features for one payment from Redis (Lua script) and from an indexed PostgreSQL table, on typical and busy customers, idle and while other processes write. Written to `benchmarks/redis_vs_postgres.json`.
+
+## Redis feature store: why lookups stay fast (found by the load test)
+
+The first version scanned a customer's last 24 hours of payments on every request, so one very active customer made every request slower, and Redis (which does one thing at a time) made that everyone's problem: a measured 0.2 ms for a new customer but 15 ms after 10,000 earlier payments. The feature store now keeps running totals instead:
+
+- spend in a window = a cumulative total at the window's end minus the total at its start (two lookups, no scan);
+- distinct devices = a sorted set of last-seen times plus one of the sighting before that (exact, including same-second events);
+- counts use `ZCOUNT`.
+
+Every lookup is O(log n). Parity tests assert exact equality with the offline code, including very busy customers, bursts after long gaps, and replays started from seeded history. After this change the same measurement stayed at about 0.1 to 0.2 ms from 10 to 30,000 earlier payments (single-core test machine).

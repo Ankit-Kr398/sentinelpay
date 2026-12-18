@@ -61,6 +61,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       MODEL_DIR: /srv/artifacts/v1
       API_WORKERS: ${API_WORKERS:-2}
+      PY_SWITCH_INTERVAL: ${PY_SWITCH_INTERVAL:-}
     volumes:
       - ./artifacts:/srv/artifacts:ro
     ports:

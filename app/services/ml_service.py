@@ -7,8 +7,7 @@ import numpy as np
 import pandas as pd
 
 from app.schemas.transaction import ScoreRequest
-from ml.feature_pipeline import (DEFAULT_AMOUNT_RATIO, DEFAULT_SECONDS_SINCE_LAST,
-                                 add_payload_features)
+from ml.feature_pipeline import DEFAULT_AMOUNT_RATIO, DEFAULT_SECONDS_SINCE_LAST, add_payload_features, payload_arrays
 from ml.feature_to_reason import ReasonExplainer
 
 # Used when Redis is unavailable: the customer looks new.
@@ -51,9 +50,15 @@ class ModelService:
         self.thresholds = {row["target_fpr"]: row["threshold"] for row in meta["threshold_table"]}
         self.calibrator = joblib.load(model_dir / "calibrator.joblib")
         self.explainer = ReasonExplainer.from_artifacts(model_dir)
+        # LightGBM stores each categorical column's levels in the model file; a value's code is its
+        # position there, and an unknown value is missing. (This is what its own pandas path does.)
+        order = [name for name in self.features if name in self.categorical]
+        levels = self.explainer.booster.pandas_categorical or []
+        self.codes = {name: {value: float(i) for i, value in enumerate(known)}
+                      for name, known in zip(order, levels, strict=True)}
 
     def frame(self, req: ScoreRequest, velocity: dict) -> pd.DataFrame:
-        """One-row input with the same columns and types as training."""
+        """One-row pandas input, as in training. The slow reference that score() must agree with."""
         row = {
             "TransactionDT": req.timestamp,
             "TransactionAmt": req.amount,
@@ -76,8 +81,44 @@ class ModelService:
                 df[col] = df[col].astype(np.float64)
         return df[self.features]
 
+    def row(self, req: ScoreRequest, velocity: dict) -> tuple[list, list]:
+        """The model input without pandas: (numbers for LightGBM, readable values), in feature order."""
+        raw = {
+            "TransactionAmt": req.amount,
+            "ProductCD": _text(req.product_code, upper=True),
+            "card4": _text(req.card_network),
+            "card6": _text(req.card_type),
+            "P_emaildomain": _text(req.email_domain),
+            "R_emaildomain": _text(req.recipient_email_domain),
+            "addr1": req.billing_zip,
+            "dist1": req.billing_shipping_distance,
+            "DeviceType": _text(req.device_type),
+            **{k: v.item() for k, v in payload_arrays(req.timestamp, req.amount).items()},
+            **velocity,
+        }
+        nan = float("nan")
+        values, numbers = [], []
+        for name in self.features:
+            value = raw[name]
+            if name in self.codes:
+                values.append(nan if value is None else value)
+                numbers.append(self.codes[name].get(value, nan))
+            else:
+                value = nan if value is None else float(value)
+                values.append(value)
+                numbers.append(value)
+        return numbers, values
+
     def score(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
         """Return (calibrated score, reasons, the exact feature vector the model saw)."""
+        numbers, values = self.row(req, velocity)
+        raw, reasons = self.explainer.explain_row(numbers, values)
+        features = {name: None if isinstance(v, float) and v != v else v
+                    for name, v in zip(self.features, values)}
+        return float(self.calibrator.predict(np.array([raw]))[0]), reasons, features
+
+    def score_with_pandas(self, req: ScoreRequest, velocity: dict) -> tuple[float, list[str], dict]:
+        """Same answer through the slow pandas path. Used only to test score()."""
         frame = self.frame(req, velocity)
         raw, reasons = self.explainer.explain(frame)
         features = {name: _plain(value) for name, value in frame.iloc[0].items()}

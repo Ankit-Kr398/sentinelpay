@@ -150,12 +150,25 @@ PAYLOAD_FEATURES_V1 = [
 CATEGORICAL_FEATURES = ["ProductCD", "card4", "card6", "P_emaildomain", "R_emaildomain", "DeviceType"]
 
 
+def payload_arrays(timestamp, amount) -> dict:
+    """hour, dow, amount_cents, is_night from the event time (whole seconds) and the amount.
+
+    The one definition used by training (add_payload_features) and by the API.
+    """
+    timestamp = np.asarray(timestamp)
+    hour = (timestamp // 3600) % 24
+    return {
+        "hour": hour,
+        "dow": (timestamp // 86400) % 7,
+        "amount_cents": np.round(np.asarray(amount, dtype=np.float64) % 1, 2),  # 0.00 for whole amounts
+        "is_night": (hour < 6).astype("int8"),
+    }
+
+
 def add_payload_features(df: pd.DataFrame) -> pd.DataFrame:
     """Add hour, dow, amount_cents, is_night in place and return df."""
-    df["hour"] = (df["TransactionDT"] // 3600) % 24
-    df["dow"] = (df["TransactionDT"] // 86400) % 7
-    df["amount_cents"] = (df["TransactionAmt"] % 1).round(2)  # 0.00 for whole-dollar amounts
-    df["is_night"] = (df["hour"] < 6).astype("int8")
+    for name, values in payload_arrays(df["TransactionDT"].to_numpy(), df["TransactionAmt"].to_numpy()).items():
+        df[name] = values
     return df
 
 
